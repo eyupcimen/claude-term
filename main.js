@@ -24,25 +24,27 @@ app.setName('ClaudeTerm');
 
 let win;
 let settingsFile;
+let settingsFileNoAdvisor;
 let nextId = 1;
 const sessions = new Map(); // id -> { pty, dataSub, statusFile, statusInterval }
 
 // Claude Code pipes a JSON snapshot (context_window, rate_limits, workspace…)
 // into the status line command on every update. We point that command at a
 // per-session file via --settings, so the user's own settings stay untouched.
-function writeSettingsFile() {
+// Two copies: the second blanks advisorModel, so a session started without
+// --advisor has no advisor even when ~/.claude/settings.json sets one.
+function writeSettingsFile(advisorOff) {
   const dir = app.getPath('userData');
   fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, 'claude-settings.json');
-  fs.writeFileSync(
-    file,
-    JSON.stringify({
-      statusLine: {
-        type: 'command',
-        command: buildStatusLineCommand(process.execPath, path.join(__dirname, 'status-writer.js')),
-      },
-    })
-  );
+  const file = path.join(dir, advisorOff ? 'claude-settings-no-advisor.json' : 'claude-settings.json');
+  const settings = {
+    statusLine: {
+      type: 'command',
+      command: buildStatusLineCommand(process.execPath, path.join(__dirname, 'status-writer.js')),
+    },
+  };
+  if (advisorOff) settings.advisorModel = '';
+  fs.writeFileSync(file, JSON.stringify(settings));
   return file;
 }
 
@@ -262,7 +264,13 @@ function createSession({ agent = 'claude', flags, resumeId, cwd, prompt, tag }) 
 
   const command =
     agent === 'claude'
-      ? buildClaudeLaunchCommand({ settingsFile, resumeId, flags, prompt, tag })
+      ? buildClaudeLaunchCommand({
+          settingsFile: /--advisor\b/.test(flags || '') ? settingsFile : settingsFileNoAdvisor,
+          resumeId,
+          flags,
+          prompt,
+          tag,
+        })
       : buildAgentLaunchCommand({ agent, resumeId, flags, prompt, tag });
   setTimeout(() => {
     if (sessions.has(id)) p.write(command + '\r');
@@ -484,7 +492,8 @@ function removeStaleStatusFiles() {
 }
 
 function createWindow() {
-  settingsFile = writeSettingsFile();
+  settingsFile = writeSettingsFile(false);
+  settingsFileNoAdvisor = writeSettingsFile(true);
   removeStaleStatusFiles();
 
   win = new BrowserWindow({

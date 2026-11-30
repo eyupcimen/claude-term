@@ -507,12 +507,17 @@ function alertLimit(agent, key, entry) {
 // Laid out like Claude Code's own /model picker: one row per model with what it
 // is good for, the chosen one ticked. Full ids pin an exact version.
 const MODELS = [
-  { value: '', name: null, desc: 'modelDescDefault' },
-  { value: 'claude-opus-5-5', name: 'Opus 5.5', desc: 'modelDescOpus' },
-  { value: 'claude-sonnet-5-5', name: 'Sonnet 5.5', desc: 'modelDescSonnet' },
-  { value: 'claude-haiku-5-5', name: 'Haiku 5.5', desc: 'modelDescHaiku' },
-  { value: 'claude-fable-5-2', name: 'Fable 5.2', desc: 'modelDescFable' },
+  { value: '', name: null, desc: 'modelDescDefault', tier: 0 },
+  // tier = capability rank. plan:false = not in every plan, never picked automatically.
+  { value: 'claude-opus-5-5', name: 'Opus 5.5', desc: 'modelDescOpus', tier: 3 },
+  { value: 'claude-sonnet-5-5', name: 'Sonnet 5.5', desc: 'modelDescSonnet', tier: 2, worker: true },
+  { value: 'claude-haiku-5-5', name: 'Haiku 5.5', desc: 'modelDescHaiku', tier: 1 },
+  { value: 'claude-fable-5-2', name: 'Fable 5.2', desc: 'modelDescFable', tier: 4, plan: false },
 ];
+// Manager = most capable model every plan has; worker = the everyday coding model.
+// Change the table above and the pairing follows.
+const MANAGER = MODELS.filter((m) => m.value && m.plan !== false).sort((a, b) => b.tier - a.tier)[0];
+const WORKER = MODELS.find((m) => m.worker);
 const EFFORTS = ['', 'low', 'medium', 'high', 'xhigh', 'max'];
 // Codex takes its model from ~/.codex/config.toml; only the effort is offered.
 // Gemini CLI and Copilot CLI start with their own defaults.
@@ -548,6 +553,7 @@ function loadChoice(key, valid, fallback) {
 let chosenModel = loadChoice('claudeterm-model', MODELS.map((m) => m.value), 'claude-sonnet-5-5');
 let chosenEffort = loadChoice('claudeterm-effort', EFFORTS, '');
 let chosenAgent = loadChoice('claudeterm-agent', AGENTS, 'claude');
+let useAdvisor = loadChoice('claudeterm-advisor', ['0', '1'], '1') === '1';
 let installed = null; // agent CLIs found on this machine, once known
 
 // The agent being launched: fixed by the session when resuming one.
@@ -614,6 +620,18 @@ function fillLaunchPickers() {
     list.appendChild(row);
   }
 
+  const adv = $('advisorToggle');
+  adv.style.display = claude && !resuming ? '' : 'none';
+  adv.classList.toggle('selected', useAdvisor && advisorAvailable());
+  adv.replaceChildren();
+  const advText = el('div', 'optText');
+  advText.appendChild(el('div', 'optName', t(currentLang, 'advisorName')));
+  advText.appendChild(
+    el('div', 'optDesc', t(currentLang, 'advisorDesc').replace('{worker}', WORKER.name).replace('{manager}', MANAGER.name))
+  );
+  adv.appendChild(advText);
+  adv.appendChild(el('span', 'check', '✔'));
+
   const efforts = codex ? CODEX_EFFORTS : EFFORTS;
   const effort = efforts.includes(chosenEffort) ? chosenEffort : '';
   const seg = $('effortSeg');
@@ -648,6 +666,15 @@ const SKIP_FLAGS = {
   antigravity: '--dangerously-skip-permissions',
 };
 
+// The pairing only makes sense while the main model is weaker than the manager.
+function advisorAvailable() {
+  const m = MODELS.find((x) => x.value === chosenModel);
+  return launchAgent() === 'claude' && !pendingResume && !!m && m.value !== '' && m.tier < MANAGER.tier;
+}
+function advisorActive() {
+  return useAdvisor && advisorAvailable();
+}
+
 function launchFlags(skip) {
   const agent = launchAgent();
   const extra = skip ? SKIP_FLAGS[agent] : '';
@@ -656,7 +683,8 @@ function launchFlags(skip) {
     return [effort ? `-c model_reasoning_effort=${effort}` : '', extra].filter(Boolean).join(' ');
   }
   if (agent !== 'claude') return extra;
-  return [chosenModel ? `--model ${chosenModel}` : '', chosenEffort ? `--effort ${chosenEffort}` : '', extra]
+  const advisor = advisorActive() ? `--advisor ${MANAGER.value}` : '';
+  return [chosenModel ? `--model ${chosenModel}` : '', advisor, chosenEffort ? `--effort ${chosenEffort}` : '', extra]
     .filter(Boolean)
     .join(' ');
 }
@@ -674,6 +702,14 @@ function renderLaunchCommands() {
   $('folderPath').textContent = shortDir(pendingResume ? pendingResume.cwd : chosenFolder);
   $('btnFolder').style.display = pendingResume ? 'none' : '';
 }
+
+// Turning the pairing on moves the main model to the worker; off leaves the model alone.
+$('advisorToggle').addEventListener('click', () => {
+  // Flip what the row shows, not the stored value (Opus as main hides the pairing).
+  useAdvisor = !(useAdvisor && advisorAvailable());
+  if (useAdvisor && !advisorAvailable()) chosenModel = WORKER.value;
+  fillLaunchPickers();
+});
 
 $('btnFolder').addEventListener('click', async () => {
   const dir = await window.claudeTerm.pickFolder(chosenFolder);
@@ -716,6 +752,7 @@ async function launch(skip) {
     localStorage.setItem('claudeterm-model', chosenModel);
     localStorage.setItem('claudeterm-effort', chosenEffort);
     localStorage.setItem('claudeterm-agent', chosenAgent);
+    localStorage.setItem('claudeterm-advisor', useAdvisor ? '1' : '0');
   } catch {}
   const resume = pendingResume;
   const agent = launchAgent();
