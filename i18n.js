@@ -1,5 +1,7 @@
 const TRANSLATIONS = {
   en: {
+    defaultAdvisor: 'Always start with advisor (Sonnet + Opus)',
+    defaultSkip: 'Preselect skip permissions',
     closeConfirm: "Close “{title}”?",
     closeConfirmDetail: "The running session ends. You can resume it later from history.",
     closeConfirmYes: "Close",
@@ -152,6 +154,8 @@ const TRANSLATIONS = {
     change: 'Change…',
   },
   de: {
+    defaultAdvisor: 'Immer mit Advisor starten (Sonnet + Opus)',
+    defaultSkip: 'Berechtigungen überspringen vorauswählen',
     closeConfirm: "„{title}“ schließen?",
     closeConfirmDetail: "Die laufende Sitzung wird beendet. Du kannst sie später im Verlauf fortsetzen.",
     closeConfirmYes: "Schließen",
@@ -304,6 +308,8 @@ const TRANSLATIONS = {
     change: 'Ändern…',
   },
   tr: {
+    defaultAdvisor: 'Her zaman advisor ile başla (Sonnet + Opus)',
+    defaultSkip: 'Yetki onayı sorma seçili gelsin',
     closeConfirm: "“{title}” kapatılsın mı?",
     closeConfirmDetail: "Çalışan oturum sonlanır. Sonra geçmişten devam edebilirsin.",
     closeConfirmYes: "Kapat",
@@ -456,6 +462,8 @@ const TRANSLATIONS = {
     change: 'Değiştir…',
   },
   es: {
+    defaultAdvisor: 'Empezar siempre con advisor (Sonnet + Opus)',
+    defaultSkip: 'Preseleccionar omitir permisos',
     closeConfirm: "¿Cerrar «{title}»?",
     closeConfirmDetail: "La sesión en curso termina. Podrás reanudarla después desde el historial.",
     closeConfirmYes: "Cerrar",

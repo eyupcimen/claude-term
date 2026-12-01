@@ -1341,6 +1341,9 @@
       cursor: pointer;
       text-align: left;
     }
+    #launchModal .modeBtn.preferred {
+      border-color: var(--accent, #7aa2f7);
+    }
     #launchModal .modeBtn:hover {
       border-color: var(--accent);
     }
@@ -1627,6 +1630,8 @@
         <span id="lblSidebarFont">Sidebar text size</span>
         <span class="stepper"><button type="button" data-size="sidebar" data-step="-1">−</button><output id="sidebarFontValue"></output><button type="button" data-size="sidebar" data-step="1">+</button></span>
       </div>
+      <label class="sizeRow"><span id="lblDefAdvisor">Always start with advisor</span><input type="checkbox" id="defAdvisorCheck"></label>
+      <label class="sizeRow"><span id="lblDefSkip">Preselect skip permissions</span><input type="checkbox" id="defSkipCheck"></label>
       <div class="tagHead" id="lblAgentTags">Agent name tags</div>
       <p class="tagHint" id="tagHint">Each agent starts its replies with this tag, shown in its colour.</p>
       <div id="tagRows"></div>

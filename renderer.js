@@ -88,6 +88,8 @@ const DEFAULT_SETTINGS = {
   layout: 'left',
   lastSide: 'left', // the arrow button switches between the last sidebar and tab places
   lastTabs: 'top',
+  defaultAdvisor: true, // new sessions always start as worker + advisor, whatever was picked last
+  defaultSkip: false, // the skip-permissions button is the preselected one
 };
 const SIZE_LIMITS = { term: [10, 28, 1], sidebar: [10, 18, 0.5] };
 let settings = { ...DEFAULT_SETTINGS };
@@ -738,8 +740,16 @@ async function openLaunchModal(resume) {
       : resume.title
     : '';
   $('launchSubtitle').style.display = resume ? 'block' : 'none';
+  // Start from the saved defaults, not from the last pick: one Opus session
+  // must not turn every later session into Opus.
+  if (!resume && settings.defaultAdvisor && installed.includes('claude') && chosenAgent === 'claude') {
+    chosenModel = WORKER.value;
+    useAdvisor = true;
+  }
   fillLaunchPickers();
   $('launchModal').classList.add('open');
+  $('btnSkipPerm').classList.toggle('preferred', !!settings.defaultSkip);
+  (settings.defaultSkip ? $('btnSkipPerm') : $('btnNormal')).focus();
 }
 
 function closeLaunchModal() {
@@ -848,8 +858,20 @@ $('btnCancel').addEventListener('click', closeLaunchModal);
 
 // --- Settings dialog -------------------------------------------------------
 
+function renderDefaultChecks() {
+  $('defAdvisorCheck').checked = !!settings.defaultAdvisor;
+  $('defSkipCheck').checked = !!settings.defaultSkip;
+}
+for (const [id, key] of [['defAdvisorCheck', 'defaultAdvisor'], ['defSkipCheck', 'defaultSkip']]) {
+  $(id).addEventListener('change', (e) => {
+    settings[key] = e.target.checked;
+    saveSettings();
+  });
+}
+
 $('btnSettings').addEventListener('click', () => {
   renderTagRows();
+  renderDefaultChecks();
   $('settingsModal').classList.add('open');
 });
 $('btnSettingsDone').addEventListener('click', () => $('settingsModal').classList.remove('open'));
@@ -858,6 +880,7 @@ $('btnSettingsReset').addEventListener('click', () => {
   saveSettings();
   applySettings();
   renderTagRows();
+  renderDefaultChecks();
 });
 for (const b of document.querySelectorAll('.stepper button')) {
   b.addEventListener('click', () => {
@@ -1831,6 +1854,8 @@ function applyLang() {
   $('agentLabel').textContent = t(currentLang, 'agent');
   $('btnSettings').title = t(currentLang, 'settings');
   $('settingsTitle').textContent = t(currentLang, 'settings');
+  $('lblDefAdvisor').textContent = t(currentLang, 'defaultAdvisor');
+  $('lblDefSkip').textContent = t(currentLang, 'defaultSkip');
   $('lblTermFont').textContent = t(currentLang, 'termFontSize');
   $('lblSidebarFont').textContent = t(currentLang, 'sidebarFontSize');
   $('btnSettingsReset').textContent = t(currentLang, 'reset');
