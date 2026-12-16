@@ -1,4 +1,4 @@
-# ClaudeTerm
+# C3 Code
 
 [![license](https://img.shields.io/github/license/eyupcimen/claude-term)](./LICENSE)
 ![platform](https://img.shields.io/badge/platform-macOS%20%2B%20Windows-lightgrey)

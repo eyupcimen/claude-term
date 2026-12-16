@@ -20,7 +20,11 @@ const {
 } = require('./platform');
 
 // Under `npm start` the app would otherwise be called "Electron".
-app.setName('ClaudeTerm');
+// Renamed to C3, but the data folder stays where it was so titles, open sessions
+// and settings carry over.
+const legacyData = path.join(app.getPath('appData'), 'ClaudeTerm');
+app.setName('C3 Code');
+app.setPath('userData', legacyData);
 
 let win;
 let settingsFile;

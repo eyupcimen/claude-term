@@ -1546,20 +1546,88 @@ function renderStatus() {
   const agent = s?.agent || 'claude';
   renderLimit('fiveHourLimit', 'fiveHour', agent);
   renderLimit('weeklyLimit', 'weekly', agent);
-  document.title = s ? `ClaudeTerm — ${projectName(s.project)}` : 'ClaudeTerm';
+  document.title = s ? `C3 Code — ${projectName(s.project)}` : 'C3 Code';
 }
 
 // Session header: title, folder, "agent · model · effort" and the detail toggle.
 function renderHeader(s) {
-  $('headTitle').textContent = s ? activeTitle(s) : 'ClaudeTerm';
+  $('headTitle').textContent = s ? activeTitle(s) : 'C3 Code';
   $('headFolder').textContent = s ? shortDir(s.project) : '';
   const cap = $('headCapsule');
   if (s) {
     const effort = /--effort\s+(\S+)/.exec(s.flags || '')?.[1];
-    cap.textContent = [AGENT_NAMES[s.agent], s.model, effort].filter(Boolean).join(' · ');
+    cap.textContent = [AGENT_NAMES[s.agent], effort].filter(Boolean).join(' · ');
   }
   cap.hidden = !s;
+  renderModelSwitch(s);
 }
+
+// --- Model switch in the session header ------------------------------------
+
+// "Opus 5.5" → "Claude Opus 5.5": company name first, as on the vendor's own pages.
+function modelDisplay(name) {
+  if (!name) return '';
+  return /^claude\b/i.test(name) ? name : `Claude ${name}`;
+}
+
+function renderModelSwitch(s) {
+  const box = $('modelSwitch');
+  const menu = $('modelMenu');
+  menu.hidden = true;
+  $('headModel').setAttribute('aria-expanded', 'false');
+  // Switching sends Claude Code's own /model command, so only Claude sessions get it.
+  box.hidden = !s || s.agent !== 'claude';
+  if (box.hidden) return;
+  $('headModelName').textContent = modelDisplay(s.model) || t(currentLang, 'modelDefault');
+}
+
+function openModelMenu() {
+  const s = sessions.get(activeId);
+  const menu = $('modelMenu');
+  if (!s) return;
+  menu.replaceChildren();
+  const cur = (s.model || '').toLowerCase();
+  for (const m of MODELS.filter((x) => x.value)) {
+    const row = el('button', cur === m.name.toLowerCase() ? 'current' : null);
+    row.type = 'button';
+    row.setAttribute('role', 'option');
+    row.appendChild(el('span', 'mName', modelDisplay(m.name)));
+    row.appendChild(el('span', 'mDesc', t(currentLang, m.desc)));
+    row.onclick = () => switchModel(activeId, s, m);
+    menu.appendChild(row);
+  }
+  menu.hidden = false;
+  $('headModel').setAttribute('aria-expanded', 'true');
+}
+
+function switchModel(id, s, m) {
+  $('modelMenu').hidden = true;
+  $('headModel').setAttribute('aria-expanded', 'false');
+  if ((s.model || '').toLowerCase() === m.name.toLowerCase()) return;
+  // Text first, Enter a moment later: the TUI treats a single burst as a paste.
+  window.claudeTerm.sendInput(id, `/model ${m.value}`);
+  setTimeout(() => window.claudeTerm.sendInput(id, '\r'), 150);
+  // Resuming later should start on the same model.
+  const flags = (s.flags || '').replace(/--model\s+\S+/, '').trim();
+  s.flags = `--model ${m.value} ${flags}`.trim();
+  s.model = m.name;
+  saveOpenSessions();
+  render();
+  s.term.focus();
+}
+
+$('headModel').onclick = (e) => {
+  e.stopPropagation();
+  if ($('modelMenu').hidden) openModelMenu();
+  else $('modelMenu').hidden = true;
+};
+document.addEventListener('click', () => {
+  $('modelMenu').hidden = true;
+  $('headModel').setAttribute('aria-expanded', 'false');
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('modelMenu').hidden = true;
+});
 
 
 // --- Session detail panel ---------------------------------------------------
