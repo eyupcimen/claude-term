@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('claudeTerm', {
   sessionDetail: (id) => ipcRenderer.invoke('session-detail', id),
   defaultFolder: () => ipcRenderer.invoke('folder-default'),
   installedAgents: () => ipcRenderer.invoke('agents-installed'),
+  switchAgent: (opts) => ipcRenderer.invoke('session-switch-agent', opts),
   prepareHandoff: (from) => ipcRenderer.invoke('handoff-prepare', from),
   pickFolder: (current) => ipcRenderer.invoke('folder-pick', current),
   getLoginItem: () => ipcRenderer.invoke('login-item-get'),

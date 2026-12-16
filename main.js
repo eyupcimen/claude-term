@@ -222,8 +222,8 @@ function watchAgentLog(id, agent, { cwd, resumeId, since }) {
   }, 1000);
 }
 
-function createSession({ agent = 'claude', flags, resumeId, cwd, prompt, tag }) {
-  const id = nextId++;
+function createSession({ agent = 'claude', flags, resumeId, cwd, prompt, tag }, reuseId) {
+  const id = reuseId || nextId++;
   const statusFile = path.join(app.getPath('userData'), `status-${process.pid}-${id}.json`);
   try {
     fs.unlinkSync(statusFile);
@@ -574,6 +574,16 @@ ipcMain.handle('confirm-close', async (_e, text) => {
 });
 
 ipcMain.handle('session-create', (_e, opts) => (demo ? demo.createSession(send) : createSession(opts)));
+// Swap the agent inside an open tab: the new one starts in the same terminal and
+// is told to read the old conversation first. The tab keeps its id.
+ipcMain.handle('session-switch-agent', async (_e, { id, agent, from, cwd, tag }) => {
+  if (demo || !sessions.has(id)) return false;
+  const file = prepareHandoff(from, path.join(app.getPath('userData'), 'handoffs'));
+  if (!file) return false;
+  await closeSession(id);
+  createSession({ agent, prompt: handoffPrompt(file, from.agent), tag, cwd }, id);
+  return true;
+});
 ipcMain.handle('demo-mode', () => (demo ? { count: demo.count } : null));
 // Which agent CLIs the user's login shell can find, checked once: the app's own
 // PATH lacks what shell profiles add (Homebrew, npm globals).

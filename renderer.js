@@ -1619,16 +1619,27 @@ async function openModelMenu() {
   for (const a of targets) {
     addRow(t(currentLang, 'menuContinueWith').replace('{agent}', AGENT_NAMES[a]), t(currentLang, 'handoffNote').replace('{agent}', AGENT_NAMES[s.agent]), () => {
       $('modelMenu').hidden = true;
-      openLaunchModal({
-        agent: a,
-        cwd: s.startCwd,
-        title: s.aiTitle || activeTitle(s),
-        handoffFrom: { agent: s.agent, id: s.sessionId, cwd: s.startCwd },
-      });
+      switchAgent(activeId, s, a);
     });
   }
   menu.hidden = false;
   $('headModel').setAttribute('aria-expanded', 'true');
+}
+
+// Same tab, different agent: the conversation is passed on as a file and the
+// new agent starts in this very terminal.
+async function switchAgent(id, s, agent) {
+  const from = { agent: s.agent, id: s.sessionId, cwd: s.startCwd };
+  const ok = await window.claudeTerm.switchAgent({ id, agent, from, cwd: s.startCwd, tag: settings.tags[agent]?.label });
+  if (!ok) {
+    s.term.write(`\r\n\x1b[31m${t(currentLang, 'handoffFailed')}\x1b[0m\r\n`);
+    return;
+  }
+  s.term.write(`\x1b[?1049l\x1b[?25h\x1b[0m\r\n\x1b[2m── ${AGENT_NAMES[s.agent]} → ${AGENT_NAMES[agent]} ──\x1b[0m\r\n`);
+  Object.assign(s, { agent, flags: '', sessionId: null, model: null, contextTokens: null, contextPct: null, agentStatus: null });
+  saveOpenSessions();
+  render();
+  s.term.focus();
 }
 
 function switchModel(id, s, m) {
