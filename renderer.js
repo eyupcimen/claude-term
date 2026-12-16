@@ -1575,26 +1575,57 @@ function renderModelSwitch(s) {
   const menu = $('modelMenu');
   menu.hidden = true;
   $('headModel').setAttribute('aria-expanded', 'false');
-  // Switching sends Claude Code's own /model command, so only Claude sessions get it.
-  box.hidden = !s || s.agent !== 'claude';
+  // Switching sends the agent's own /model command; other agents can take over the conversation.
+  box.hidden = !s || !HANDOFF_SOURCES.includes(s.agent);
   if (box.hidden) return;
-  $('headModelName').textContent = modelDisplay(s.model) || t(currentLang, 'modelDefault');
+  $('headModelName').textContent = s.agent === 'claude'
+    ? modelDisplay(s.model) || t(currentLang, 'modelDefault')
+    : [AGENT_NAMES[s.agent], s.model].filter(Boolean).join(' ');
 }
 
-function openModelMenu() {
+async function openModelMenu() {
   const s = sessions.get(activeId);
   const menu = $('modelMenu');
   if (!s) return;
   menu.replaceChildren();
   const cur = (s.model || '').toLowerCase();
-  for (const m of MODELS.filter((x) => x.value)) {
-    const row = el('button', cur === m.name.toLowerCase() ? 'current' : null);
+  const sep = () => menu.appendChild(el('hr'));
+  const addRow = (name, desc, fn, current) => {
+    const row = el('button', current ? 'current' : null);
     row.type = 'button';
     row.setAttribute('role', 'option');
-    row.appendChild(el('span', 'mName', modelDisplay(m.name)));
-    row.appendChild(el('span', 'mDesc', t(currentLang, m.desc)));
-    row.onclick = () => switchModel(activeId, s, m);
+    row.appendChild(el('span', 'mName', name));
+    if (desc) row.appendChild(el('span', 'mDesc', desc));
+    row.onclick = fn;
     menu.appendChild(row);
+  };
+  if (s.agent === 'claude') {
+    for (const m of MODELS.filter((x) => x.value)) {
+      addRow(modelDisplay(m.name), t(currentLang, m.desc), () => switchModel(activeId, s, m), cur === m.name.toLowerCase());
+    }
+  } else {
+    // These agents have no model argument for /model; it opens their own picker.
+    const id = activeId;
+    addRow(t(currentLang, 'changeModel'), '/model', () => {
+      $('modelMenu').hidden = true;
+      window.claudeTerm.sendInput(id, '/model');
+      setTimeout(() => window.claudeTerm.sendInput(id, '\r'), 150);
+      s.term.focus();
+    });
+  }
+  if (!installed) installed = await window.claudeTerm.installedAgents();
+  const targets = s.sessionId ? HANDOFF_TARGETS.filter((a) => a !== s.agent && installed.includes(a)) : [];
+  if (targets.length) sep();
+  for (const a of targets) {
+    addRow(t(currentLang, 'menuContinueWith').replace('{agent}', AGENT_NAMES[a]), t(currentLang, 'handoffNote').replace('{agent}', AGENT_NAMES[s.agent]), () => {
+      $('modelMenu').hidden = true;
+      openLaunchModal({
+        agent: a,
+        cwd: s.startCwd,
+        title: s.aiTitle || activeTitle(s),
+        handoffFrom: { agent: s.agent, id: s.sessionId, cwd: s.startCwd },
+      });
+    });
   }
   menu.hidden = false;
   $('headModel').setAttribute('aria-expanded', 'true');
